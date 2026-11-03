@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.tsbuildinfo
+.env
+backend/data/accounts.sqlite3
+backend/data/accounts.sqlite3-shm
+backend/data/accounts.sqlite3-wal
