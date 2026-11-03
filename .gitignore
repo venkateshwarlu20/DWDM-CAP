@@ -3,6 +3,7 @@ dist/
 .venv/
 __pycache__/
 *.tsbuildinfo
+**/.DS_Store
 .env
 backend/data/accounts.sqlite3
 backend/data/accounts.sqlite3-shm
