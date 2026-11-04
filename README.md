@@ -22,6 +22,7 @@ For continuous main-series analytics the API uses the long-form CSV and the late
 - Trades entered in My Account, saved forecasts/market analyses, and inspected dataset files are stored in `backend/data/accounts.sqlite3` and associated with the signed-in account.
 - The administrator can see users' saved trade entries, analysis results, and upload details. Passwords are stored as salted hashes and are never shown to the administrator.
 - This setup stores data on the computer running the backend. It is a local capstone project and does not provide cross-device cloud accounts or email verification.
+- If the administrator forgets the app password, run `python reset_admin_password.py` from the `backend` folder. The utility asks for the admin email and securely prompts for a new password without displaying it, then clears existing sessions.
 
 ## PostgreSQL
 
