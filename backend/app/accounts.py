@@ -186,7 +186,8 @@ def register(payload: Credentials, response: Response):
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
             first_account = db.execute('SELECT COUNT(*) AS n FROM users').fetchone()['n'] == 0
-            role = 'admin' if first_account else 'user'
+            configured_admin = os.getenv('ADMIN_EMAIL', '').strip().lower()
+            role = 'admin' if (email == configured_admin if configured_admin else first_account) else 'user'
             result = db.execute('''INSERT INTO users(email,display_name,password_salt,password_hash,role,created_at)
                                    VALUES(?,?,?,?,?,?)''', (email, name, salt, digest, role, utc_text()))
             user_id = int(result.lastrowid)

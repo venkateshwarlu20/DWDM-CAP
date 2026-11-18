@@ -1,5 +1,5 @@
 from __future__ import annotations
-import csv, io, math, os
+import csv, io, json, math, os
 from datetime import datetime, timedelta
 from pathlib import Path
 from functools import lru_cache
@@ -15,7 +15,8 @@ from .accounts import router as accounts_router, current_user, store_upload
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'data'
 app = FastAPI(title='Metals Intelligence API', version='1.0.0', description='Gold and silver analytics based on the supplied daily futures datasets.')
-app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173','http://127.0.0.1:5173'], allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
+allowed_origins = [origin.strip().rstrip('/') for origin in os.getenv('FRONTEND_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(',') if origin.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
 app.include_router(accounts_router)
 
 
@@ -225,3 +226,47 @@ async def execute_etl(file:UploadFile=File(...)):
     from fastapi.responses import Response
     safe=Path(name).stem.replace(' ','_')+'_processed.csv'
     return Response(output.getvalue(),media_type='text/csv',headers={'Content-Disposition':f'attachment; filename="{safe}"','X-Processed-Rows':str(len(result)),'X-Removed-Rows':str(removed)})
+
+@app.get('/api/global-trade')
+def global_trade(year: int = Query(..., ge=2000, le=2035)):
+    """Preview annual gold/silver import and export flows by reporting country from UN Comtrade."""
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+    from urllib.error import URLError, HTTPError
+
+    results = []
+    for metal, hs_code in (('gold', '7108'), ('silver', '7106')):
+        query = urlencode({'partnerCode': '0', 'period': str(year), 'cmdCode': hs_code, 'flowCode': 'M,X', 'customsCode': 'C00', 'motCode': '0'})
+        url = f'https://comtradeapi.un.org/public/v1/preview/C/A/HS?{query}'
+        request = Request(url, headers={'User-Agent': 'MetalsIntelligence/1.0', 'Accept': 'application/json'})
+        try:
+            with urlopen(request, timeout=25) as response:
+                payload = json.loads(response.read().decode('utf-8'))
+        except (URLError, HTTPError, TimeoutError, OSError) as exc:
+            raise HTTPException(502, f'UN Comtrade is not reachable right now: {exc}')
+        if payload.get('error'):
+            raise HTTPException(502, f'UN Comtrade could not return {metal} data: {payload["error"]}')
+        for row in payload.get('data', []):
+            flow = str(row.get('flowCode', '')).upper()
+            if flow not in ('M', 'X'):
+                continue
+            country = row.get('reporterDesc') or row.get('reporterISO')
+            if not country or country in ('World', 'Areas, nes'):
+                continue
+            weight = row.get('netWgt')
+            if weight is None or not math.isfinite(number(weight)) or number(weight) <= 0:
+                continue
+            results.append({
+                'country': str(country),
+                'date': f'{year}-01-01',
+                'metal': metal,
+                'side': 'import' if flow == 'M' else 'export',
+                'quantity': float(weight),
+                'unit': 'kg',
+                'partner_country': 'World',
+                'source': 'UN Comtrade public preview',
+                'trade_value_usd': number(row.get('primaryValue')) if row.get('primaryValue') is not None else None,
+                'is_estimated_quantity': bool(row.get('isNetWgtEstimated', False)),
+            })
+    results.sort(key=lambda row: (row['metal'], row['side'], -row['quantity']))
+    return {'year': year, 'data': results, 'count': len(results), 'source': 'UN Comtrade public preview API', 'commodity_codes': {'gold': 'HS 7108 (gold)', 'silver': 'HS 7106 (silver)'}, 'flow_definition': 'Imports are inbound international trade; exports are outbound international trade. They do not measure all domestic purchases or sales.', 'limit': 'The public preview API returns at most 500 records per commodity query; quantities are included only where net weight is reported.'}

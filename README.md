@@ -24,6 +24,10 @@ For continuous main-series analytics the API uses the long-form CSV and the late
 - This setup stores data on the computer running the backend. It is a local capstone project and does not provide cross-device cloud accounts or email verification.
 - If the administrator forgets the app password, run `python reset_admin_password.py` from the `backend` folder. The utility asks for the admin email and securely prompts for a new password without displaying it, then clears existing sessions.
 
+## Deployment
+
+See [`DEPLOY.md`](DEPLOY.md) for the Render Blueprint setup. The deployment uses a persistent disk for saved accounts and asks you to set the administrator email.
+
 ## PostgreSQL
 
 `sql/schema.sql` defines the star schema and normalized time hierarchy used for a snowflake schema. Set `DATABASE_URL` using `.env.example` for deployment planning. The current demo computes analytics directly from the included CSVs, so the UI works without PostgreSQL being installed; the schema scripts are ready for persistent warehouse ingestion. Do not put secrets in frontend configuration.
