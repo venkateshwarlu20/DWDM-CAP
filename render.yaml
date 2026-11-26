@@ -2,7 +2,7 @@ services:
   - type: web
     name: metals-intelligence-api
     runtime: python
-    plan: starter
+    plan: free
     region: singapore
     rootDir: backend
     buildCommand: pip install -r requirements.txt
@@ -10,28 +10,10 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: ACCOUNT_DB_PATH
-        value: /var/data/accounts.sqlite3
+        value: /tmp/accounts.sqlite3
       - key: COOKIE_SECURE
         value: "true"
       - key: FRONTEND_ORIGINS
-        value: https://metals-intelligence-web.onrender.com
+        value: https://bullioniq.netlify.app
       - key: ADMIN_EMAIL
         sync: false
-    disk:
-      name: metals-intelligence-account-data
-      mountPath: /var/data
-      sizeGB: 1
-
-  - type: web
-    name: metals-intelligence-web
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    envVars:
-      - key: VITE_API_URL
-        value: https://metals-intelligence-api.onrender.com/api
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
