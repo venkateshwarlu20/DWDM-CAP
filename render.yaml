@@ -15,5 +15,3 @@ services:
         value: "true"
       - key: FRONTEND_ORIGINS
         value: https://bullioniq.netlify.app
-      - key: ADMIN_EMAIL
-        sync: false
